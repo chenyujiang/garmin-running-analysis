@@ -373,6 +373,29 @@ def test_an_easy_run_is_judged_on_distance_and_pace(runs, client_factory):
     assert "计划 6.0 km" in s["notes"][0]["text"]
 
 
+def test_an_easy_run_a_tenth_off_its_distance_is_flagged(runs, analysis_db, client_factory):
+    insert_activity(
+        analysis_db, 4, "2026-11-12T07:00:00", distance_m=4000, duration_s=1600, avg_hr_bpm=138
+    )
+    analysis_db.commit()
+    s = by_date(review(client_factory))["2026-11-12"]
+
+    assert s["notes"][0]["verdict"] == "watch"
+    assert "少 20%" in s["notes"][0]["text"]
+    assert s["verdict"] == "watch"
+
+
+def test_a_parkrun_that_fades_in_the_second_half_is_flagged(data_dir, analysis_db, client_factory):
+    add_run(analysis_db, 3, "2026-11-14", [(300, 3.0, 140), (500, 4.0, 175), (858, 3.5, 175)])
+    analysis_db.commit()
+    write_state(data_dir)
+    s = by_date(review(client_factory))["2026-11-14"]
+
+    fade = [n for n in s["notes"] if "掉速" in n["text"]]
+    assert len(fade) == 1 and fade[0]["verdict"] == "watch"
+    assert s["verdict"] == "watch"
+
+
 def test_a_quality_session_without_fast_reps_needs_a_look(data_dir, analysis_db, client_factory):
     add_run(analysis_db, 1, "2026-11-10", [(1800, 3.0, 140)])
     analysis_db.commit()
