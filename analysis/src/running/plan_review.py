@@ -479,8 +479,12 @@ def _lap_m(lap: dict[str, Any]) -> float:
 
 def laps_follow_plan(laps: list[dict[str, Any]], planned: Planned) -> bool:
     """Whether the watch ran this session's workout: every lap carries a
-    workout step inside the planned workout, and some lap is a work step."""
+    workout step inside the planned workout, and some lap is a work step.
+    Laps without a step at the end are left out: the watch writes one when
+    the run is stopped a few seconds after the workout ends."""
     steps = [lap.get("wkt_step_index") for lap in laps]
+    while steps and steps[-1] is None:
+        steps.pop()
     if not steps or any(s is None for s in steps):
         return False
     fit = planned["fit_steps"]

@@ -261,6 +261,44 @@ def test_quality_reps_come_from_the_laps_of_the_workout_steps(
     assert s["verdict"] == "good"
 
 
+ON_PACE_LAPS = (
+    [(0, [(400, 3.0, 135, 82)]), (0, [(267, 3.0, 138, 82)])]
+    + [(1, [(266, 1000 / 266, 160, 90)]), (1, [(160, 1000 / 266, 162, 90)])]
+    + [(2, [(60, 2.0, 140, 80)])]
+    + [(1, [(266, 1000 / 266, 166, 90)]), (1, [(160, 1000 / 266, 170, 90)])]
+    + [(4, [(334, 3.0, 145, 82)])]
+)
+
+
+def test_a_trailing_lap_without_a_step_leaves_the_reps_to_the_laps(
+    data_dir, analysis_db, client_factory
+):
+    # The watch writes a last lap with no step when the run is stopped a few
+    # seconds after the workout ends.
+    add_lapped_run(analysis_db, 1, "2026-11-10", ON_PACE_LAPS + [(None, [(4, 3.0, 150, 82)])])
+    analysis_db.commit()
+    write_state(data_dir)
+
+    actual = by_date(review(client_factory))["2026-11-10"]["actual"]
+
+    assert actual["rep_source"] == "laps"
+    assert [(r["n"], r["verdict"]) for r in actual["reps"]] == [(1, "ok"), (2, "ok")]
+    assert actual["cooldown_m"] == pytest.approx(1002, abs=1)
+
+
+def test_a_lap_without_a_step_inside_the_run_leaves_the_reps_to_the_records(
+    data_dir, analysis_db, client_factory
+):
+    laps = ON_PACE_LAPS[:4] + [(None, [(60, 2.0, 140, 80)])] + ON_PACE_LAPS[5:]
+    add_lapped_run(analysis_db, 1, "2026-11-10", laps)
+    analysis_db.commit()
+    write_state(data_dir)
+
+    actual = by_date(review(client_factory))["2026-11-10"]["actual"]
+
+    assert actual["rep_source"] == "records"
+
+
 def test_laps_off_the_plan_leave_the_reps_to_the_records(data_dir, analysis_db, client_factory):
     # Step 7 is not in this workout: the watch ran some other one.
     add_lapped_run(
