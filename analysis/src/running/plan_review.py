@@ -58,6 +58,9 @@ MIN_REP_S = 15.0
 PACE_TOLERANCE_S = 1.0  # s/km outside a range before a rep is fast or slow
 FIRST_KM_FAST_S = 5.0  # first km this much faster than the 5 km average: too fast
 EASY_FAST_S = 5.0  # E run this much faster than the fast end of E: too fast
+EASY_DIST_SHARE = 0.10  # E or long run this far off its planned distance: flagged
+FADE_S = 5.0  # second half this much slower than the first (s/km): fading
+SHORT_PART_SHARE = 0.5  # warm-up or cool-down under this share of the plan: called out
 SHORT_WARMUP_M = 1000.0
 PACE_BAND = 5.0  # s/km: a parkrun within this of the planned pace is on target
 
@@ -616,13 +619,18 @@ def _km(m: float) -> str:
 
 def _warm_cool_note(planned: Planned, warm: float, cool: float) -> Note | None:
     texts = []
+    short = False
     if planned["warmup"] is not None:
         texts.append(f"热身 {_km(warm)}（计划 {_km(planned['warmup']['dist_m'])}）")
+        short = short or warm < planned["warmup"]["dist_m"] * SHORT_PART_SHARE
     if planned["cooldown"] is not None:
         texts.append(f"放松 {_km(cool)}（计划 {_km(planned['cooldown']['dist_m'])}）")
+        short = short or cool < planned["cooldown"]["dist_m"] * SHORT_PART_SHARE
     if not texts:
         return None
-    text = "，".join(texts) + "。时间紧时可以缩短，不算未完成。"
+    text = "，".join(texts) + "。"
+    if short:
+        text += "时间紧时可以缩短，不算未完成。"
     if planned["warmup"] is not None and warm < SHORT_WARMUP_M:
         text += "热身不到 1 km 时，快段前至少慢跑几分钟再起速。"
     return {"verdict": "neutral", "text": text}
@@ -710,13 +718,31 @@ def _race_notes(planned: Planned, effort: Effort | None, name: str) -> list[Note
             )
         else:
             notes.append({"verdict": "good", "text": f"第 1 km {mmss(first)}，起步没有冲太快。"})
+        half = len(splits) // 2
+        front = sum(sp["time_s"] for sp in splits[:half]) / half
+        back = sum(sp["time_s"] for sp in splits[half:]) / (len(splits) - half)
+        text = (
+            f"前半程（{half} km）平均 {mmss(front)}/km，"
+            f"后半程（{len(splits) - half} km）平均 {mmss(back)}/km"
+        )
+        if back - front > FADE_S:
+            notes.append({"verdict": "watch", "text": f"{text}，后程掉速。"})
+        else:
+            notes.append({"verdict": "good", "text": f"{text}，后程没有掉速。"})
     return notes
 
 
 def _easy_notes(planned: Planned, actual: Actual) -> list[Note]:
     plan_m = planned["parts"][0]["dist_m"] if planned["parts"] else planned["km"] * 1000
+    off = (actual["dist_m"] - plan_m) / plan_m
+    text = f"跑了 {_km(actual['dist_m'])}，计划 {_km(plan_m)}"
+    if abs(off) > EASY_DIST_SHARE:
+        text += f"，{'多' if off > 0 else '少'} {abs(off):.0%}"
     notes: list[Note] = [
-        {"verdict": "neutral", "text": f"跑了 {_km(actual['dist_m'])}，计划 {_km(plan_m)}。"}
+        {
+            "verdict": "watch" if abs(off) > EASY_DIST_SHARE else "neutral",
+            "text": text + "。",
+        }
     ]
     if planned["parts"] and actual["pace"] is not None:
         e = planned["parts"][0]
@@ -941,9 +967,10 @@ METHOD: Method = {
         "逐秒速度做 11 秒平滑，快于“E 配速和最慢工作配速的中点”的连续段算一组，"
         "相隔不到 8 秒的合并，太短的丢掉；按顺序分给计划里的各段，"
         "第一组之前算热身，最后一组之后算放松。每组配速和区间比（容差 1 秒/km）。"
-        "parkrun/比赛：最快的连续 5 km 和计划用时比，看第 1 km 有没有冲太快；"
-        "不到 5 km 按全程算。热身和放松只列出来，跑短了不算未完成。"
-        "E 跑/长距离：距离和计划比，平均配速只在快于 E 区间时提醒。"
+        "parkrun/比赛：最快的连续 5 km 和计划用时比，看第 1 km 有没有冲太快、"
+        "后半程比前半程有没有掉速；不到 5 km 按全程算。"
+        "热身和放松只列出来，跑短了不算未完成（不到计划一半时才提示）。"
+        "E 跑/长距离：距离和计划比，少或多超过一成时提醒；平均配速只在快于 E 区间时提醒。"
         "步频是双脚每分钟步数（按时间加权），步幅 = 距离 / 步数，"
         "都只算有步频记录的秒；只列出来，不参与判断。"
     ),
@@ -955,6 +982,9 @@ METHOD: Method = {
         "pace_tolerance_s": PACE_TOLERANCE_S,
         "first_km_fast_s": FIRST_KM_FAST_S,
         "easy_fast_s": EASY_FAST_S,
+        "easy_dist_share": EASY_DIST_SHARE,
+        "fade_s": FADE_S,
+        "short_part_share": SHORT_PART_SHARE,
         "pace_band_s": PACE_BAND,
     },
 }
