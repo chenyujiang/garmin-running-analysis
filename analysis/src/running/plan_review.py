@@ -480,25 +480,48 @@ def _lap_m(lap: dict[str, Any]) -> float:
     return float(lap.get("distance_m") or 0.0)
 
 
-def laps_follow_plan(laps: list[dict[str, Any]], planned: Planned) -> bool:
-    """Whether the watch ran this session's workout: every lap carries a
-    workout step inside the planned workout, and some lap is a work step.
-    Laps without a step at the end are left out: the watch writes one when
-    the run is stopped a few seconds after the workout ends."""
-    steps = [lap.get("wkt_step_index") for lap in laps]
-    while steps and steps[-1] is None:
-        steps.pop()
-    if not steps or any(s is None for s in steps):
-        return False
+TINY_LAP_S = 10.0  # a lap without a step shorter than this, or than
+TINY_LAP_M = 20.0  # this, is a blip of the watch, not part of the run
+
+
+def _tiny(lap: dict[str, Any]) -> bool:
+    return _lap_secs(lap) < TINY_LAP_S or _lap_m(lap) < TINY_LAP_M
+
+
+def laps_off_plan(laps: list[dict[str, Any]], planned: Planned) -> str | None:
+    """Why the laps do not show the watch running this session's workout, or
+    None when they do: every lap carries a workout step inside the planned
+    workout, and some lap is a work step. Laps without a step at the end are
+    left out: the watch writes one when the run is stopped a few seconds
+    after the workout ends. So are tiny ones anywhere (see `TINY_LAP_S`),
+    which the watch writes between steps."""
+    if not laps:
+        return "没有手表分圈"
+    kept = [
+        (n, lap)
+        for n, lap in enumerate(laps, 1)
+        if lap.get("wkt_step_index") is not None or not _tiny(lap)
+    ]
+    while kept and kept[-1][1].get("wkt_step_index") is None:
+        kept.pop()
+    steps = [lap.get("wkt_step_index") for _, lap in kept]
+    if not any(s is not None for s in steps):
+        return "手表没有按 workout 跑（分圈没有步骤）"
+    for n, lap in kept:
+        if lap.get("wkt_step_index") is None:
+            return f"第 {n} 圈（{_lap_m(lap):.0f} m，{_lap_secs(lap):.0f} 秒）没有 workout 步骤"
     fit = planned["fit_steps"]
-    return max(steps) < fit["count"] and any(s in fit["parts"] for s in steps)
+    known = [s for s in steps if s is not None]
+    if max(known) >= fit["count"] or not any(s in fit["parts"] for s in known):
+        return "手表跑的 workout 和计划的步骤对不上"
+    return None
 
 
 def reps_from_laps(
     laps: list[dict[str, Any]], planned: Planned, samples: Samples
 ) -> tuple[list[Rep], float, float]:
     """The work reps and the warm-up and cool-down metres from the laps of a
-    run of this workout (see `laps_follow_plan`). Consecutive laps of one work
+    run of this workout (see `laps_off_plan`). Consecutive laps of one work
     step are one rep: distance, time and heart rate from the laps, cadence and
     stride from the samples inside it when they are timed."""
     fit = planned["fit_steps"]
@@ -817,7 +840,8 @@ def review_session(
         actual["cadence_spm"], actual["stride_m"] = samples.gait(0, len(samples) - 1)
     if planned["kind"] in ("easy", "long"):
         return actual, _easy_notes(planned, actual)
-    if planned["kind"] == "quality" and laps and laps_follow_plan(laps, planned):
+    off_plan = laps_off_plan(laps or [], planned) if planned["kind"] == "quality" else None
+    if planned["kind"] == "quality" and off_plan is None:
         reps, warm, cool = reps_from_laps(laps, planned, samples)
         actual["reps"], actual["rep_source"] = reps, "laps"
         actual["warmup_m"], actual["cooldown_m"] = warm, cool
@@ -833,6 +857,7 @@ def review_session(
         reps = find_reps(samples, planned)
         actual["reps"], actual["rep_source"] = reps, "records"
         notes = _quality_notes(planned, reps)
+        notes.append({"verdict": "neutral", "text": f"快段按逐秒记录分，可能不准：{off_plan}。"})
         work = [r for r in reps if r["part"] is not None]
         if work:
             span = (work[0]["start_m"], work[-1]["start_m"] + work[-1]["dist_m"])
