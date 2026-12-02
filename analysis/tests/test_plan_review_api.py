@@ -294,9 +294,61 @@ def test_a_lap_without_a_step_inside_the_run_leaves_the_reps_to_the_records(
     analysis_db.commit()
     write_state(data_dir)
 
+    s = by_date(review(client_factory))["2026-11-10"]
+
+    assert s["actual"]["rep_source"] == "records"
+    assert {
+        "verdict": "neutral",
+        "text": "快段按逐秒记录分，可能不准：第 5 圈（120 m，60 秒）没有 workout 步骤。",
+    } in s["notes"]
+
+
+def watch_laps(laps):
+    """Laps as (workout step, metres, seconds), as the watch wrote them, in the
+    shape `add_lapped_run` takes."""
+    return [(step, [(secs, metres / secs, 150, 85)]) for step, metres, secs in laps]
+
+
+def test_a_tiny_lap_without_a_step_between_steps_leaves_the_reps_to_the_laps(
+    data_dir, analysis_db, client_factory
+):
+    # A real run: 3 x (1000 + 200 m work, 400 m rest), then a 3 m, 2 s lap
+    # with no step before the cool-down.
+    laps = [(0, 1000, 319), (0, 1000, 313), (0, 1000, 326), (0, 45, 16)]
+    laps += [(1, 1000, 234), (1, 200, 48), (2, 400, 144)]
+    laps += [(1, 1000, 239), (1, 200, 50), (2, 400, 173)]
+    laps += [(1, 1000, 254), (1, 200, 49), (2, 400, 165)]
+    laps += [(None, 3, 2), (4, 1000, 314), (4, 1000, 301), (4, 160, 45)]
+    add_lapped_run(analysis_db, 1, "2026-11-10", watch_laps(laps))
+    analysis_db.commit()
+    write_state(data_dir)
+
     actual = by_date(review(client_factory))["2026-11-10"]["actual"]
 
-    assert actual["rep_source"] == "records"
+    assert actual["rep_source"] == "laps"
+    assert [r["dist_m"] for r in actual["reps"]] == [pytest.approx(1200, abs=1)] * 3
+    assert [r["time_s"] for r in actual["reps"]] == [282, 289, 303]
+    assert actual["cooldown_m"] == pytest.approx(2160, abs=1)
+
+
+def test_a_lap_of_no_metres_without_a_step_leaves_the_reps_to_the_laps(
+    data_dir, analysis_db, client_factory
+):
+    # A real run: a 0 m, 1 s lap with no step after the warm-up; the last
+    # rest cut to 36 m and the last rep to 596 m.
+    laps = [(0, 1000, 331), (0, 1000, 317), (None, 0, 1)]
+    laps += [(1, 1000, 242), (2, 309, 120), (1, 1000, 242), (2, 306, 120)]
+    laps += [(1, 1000, 238), (2, 289, 120), (1, 1000, 238), (2, 36, 9), (1, 596, 230)]
+    add_lapped_run(analysis_db, 1, "2026-11-10", watch_laps(laps))
+    analysis_db.commit()
+    write_state(data_dir)
+
+    actual = by_date(review(client_factory))["2026-11-10"]["actual"]
+
+    assert actual["rep_source"] == "laps"
+    assert [round(r["dist_m"]) for r in actual["reps"]] == [1000, 1000, 1000, 1000, 596]
+    assert [r["rest_s"] for r in actual["reps"]] == [None, 120, 120, 120, 9]
+    assert actual["warmup_m"] == pytest.approx(2000, abs=1)
 
 
 def test_laps_off_the_plan_leave_the_reps_to_the_records(data_dir, analysis_db, client_factory):
