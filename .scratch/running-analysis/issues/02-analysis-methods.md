@@ -28,3 +28,4 @@ The full survey report (with source numbers and how well each point was verified
 
 - 2026-10-23: the harness blocked the research subagent when it tried to write the report to a file ("Subagents should return findings as text, not write report files"), so the `research/analysis-methods` branch is currently empty. The full report is kept in the charting session's conversation.
 - 2026-10-23 correction: the main session later wrote the report to branch `research/analysis-methods` (commit `25730f8`); "the branch is empty" above is out of date.
+- 2026-12-21: the branch was replaced by tag `archive/research-analysis-methods` (same commit).

@@ -26,10 +26,10 @@ All commands work: `runsync sync` pulls activities and daily summaries from the 
 | `.scratch/run-detail/` | Spec and tickets for the activity list, detail page and report |
 | `GLOSSARY.md`, `PRODUCT.md` | Domain vocabulary and product context |
 
-Supporting material lives on branches that are never merged:
+Supporting material is kept as tags, never merged:
 
-- `research/garmin-data-access`, `research/analysis-methods`, `research/rust-api-coverage`: research reports
-- `prototype/dashboard`: throwaway dashboard prototypes (a static HTML version and a Streamlit comparison), using synthetic data
+- `archive/research-garmin-data-access`, `archive/research-analysis-methods`, `archive/research-rust-api-coverage`: research reports (read one with `git show archive/research-garmin-data-access:research/garmin-data-access.md`)
+- `archive/prototype-dashboard`: throwaway dashboard prototypes (a static HTML version and a Streamlit comparison), using synthetic data
 
 Most documents are written in Chinese.
 
