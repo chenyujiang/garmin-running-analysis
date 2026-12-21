@@ -17,7 +17,7 @@ Specifically, find out:
 
 ## Answer
 
-Detailed survey (with a source for every point): `research/garmin-data-access.md` on branch `research/garmin-data-access` (commit `031a024`, local only).
+Detailed survey (with a source for every point): `research/garmin-data-access.md` at tag `archive/research-garmin-data-access` (commit `031a024`).
 
 - **Main route: the official Garmin Connect Personal API** (released 2026-10-21, official Python client `garmin/connect-personal-api-python` v1.0.0). Read-only; an API key (valid 30 days to 1 year) is exchanged for a 24-hour access token, with no refresh token. Covers the activity list/details, FIT downloads (zip), HRV, sleep and daily summaries (including `restingHeartRate`). It does **not** cover Training Status, the VO2max trend or Race Predictor.
 - **`garth` is deprecated** (2026-03-28): Garmin changed the login flow, and since 2026-03-17 new logins get a Cloudflare 429.

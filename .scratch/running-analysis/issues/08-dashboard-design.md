@@ -21,7 +21,7 @@ The exact metric formulas are not decided yet (see [Definition of the aerobic fi
 
 ## Answer
 
-Decided on 2026-10-23 after looking at the prototype. The prototype is on the throwaway branch `prototype/dashboard` (commit `8013fab`), not merged into main: `.scratch/running-analysis/prototype/dashboard.html` is the static HTML prototype, and `streamlit/app.py` the Streamlit comparison version. Both use synthetic data. To view: `git worktree add ../garmin-proto prototype/dashboard`, then open `dashboard.html?variant=A` in a browser.
+Decided on 2026-10-23 after looking at the prototype. The prototype is at tag `archive/prototype-dashboard` (commit `8013fab`), not merged into main: `.scratch/running-analysis/prototype/dashboard.html` is the static HTML prototype, and `streamlit/app.py` the Streamlit comparison version. Both use synthetic data. To view: `git worktree add --detach ../garmin-proto archive/prototype-dashboard`, then open `dashboard.html?variant=A` in a browser.
 
 **Visual direction**: data graphics from a newspaper sports section. Newsprint-coloured background, ink-black text, red used only for annotations and warnings; headings in a serif face (Noto Serif SC), body text and numbers in IBM Plex Sans + Noto Sans SC, numbers with tabular-nums. At most 2 editorial annotations per chart. Numbers that changed since the last visit get a red dot, and one click can "全部标为已读" (mark all as read). Product background and priorities are in `PRODUCT.md` at the repository root.
 

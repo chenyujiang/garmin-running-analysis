@@ -15,7 +15,7 @@ The import CLI is to be written in Rust, but both routes recommended by the [Gar
 
 ## Answer
 
-The full report is `research/rust-api-coverage.md` on branch `research/rust-api-coverage` (commit `1c5df3f`). Conclusions:
+The full report is `research/rust-api-coverage.md` at tag `archive/research-rust-api-coverage` (commit `1c5df3f`). Conclusions:
 
 - **Personal API**: no ready-made Rust crate. The official OpenAPI is 3.0.1 with 26 read-only GETs; it can only be extracted from a JS chunk of the Swagger page, and every operation lacks an `operationId`, so `progenitor` errors on it as is. Recommended: a hand-written client with `reqwest` + `serde`. Exchanging the key for a token is a single `POST .../personal-api-key/token` with header `Authorization: ApiKey <key>`; the response is a plain-text JWT whose expiry is the `exp` in its payload; with caching that is about 50 lines. To save writing the structs, add `operationId`s to the spec and have `progenitor` or `typify` generate only the models.
 - **Training Status / VO2max / Race Predictor**: do not rewrite the login in Rust. The login goes through a TLS-impersonated mobile SSO and a DI OAuth2 token exchange; `wreq` on the Rust side could do it, but every blocked debugging attempt spends one login, with a risk of an account lock. The existing Rust crates (`garmin-cli`, `pulse`) all use the old OAuth1 flow that gets 429s since 2026-03. Approach: the Rust CLI calls a small PEP 723 Python script through `uv run --script`; stdout carries only JSON, and exit codes tell a 429 from an authentication failure. Pulling these three can also be postponed.
